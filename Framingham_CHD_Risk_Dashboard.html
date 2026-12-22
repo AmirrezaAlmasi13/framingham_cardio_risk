@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Framingham 10-Year CHD Risk Assessment &amp; Survival Analysis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          },
+          colors: {
+            slatevoid: '#070b12',
+            slatepanel: '#0d131f',
+            cobalt: '#3b82f6',
+            electric: '#60a5fa'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-void: #070b12;
+      --bg-panel: rgba(13, 19, 31, 0.9);
+      --border-cobalt: rgba(96, 165, 250, 0.24);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(59, 130, 246, 0.22), transparent 65%),
+        radial-gradient(circle at 90% 18%, rgba(96, 165, 250, 0.09), transparent 45%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display-academic {
+      font-family: 'Fraunces', Georgia, serif;
+      font-variation-settings: "SOFT" 65, "WONK" 1;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 20px 44px -26px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .panel-cobalt {
+      border-color: var(--border-cobalt);
+      box-shadow: 0 24px 52px -26px rgba(37, 99, 235, 0.45), inset 0 1px 0 0 rgba(147, 197, 253, 0.14);
+    }
+
+    .field-input {
+      background: rgba(7, 11, 18, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #f8fafc;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .field-input:focus {
+      outline: none;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+      background: rgba(13, 19, 31, 0.96);
+    }
+
+    .gauge-track {
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #60a5fa 30%, #f59e0b 60%, #f43f5e 100%);
+      position: relative;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+    }
+
+    .gauge-marker {
+      position: absolute;
+      top: -5px;
+      width: 10px;
+      height: 22px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2px solid #3b82f6;
+      transform: translateX(-50%);
+      transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 14px rgba(96, 165, 250, 0.85);
+    }
+
+    .preset-btn {
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .preset-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(96, 165, 250, 0.55);
+      background: rgba(59, 130, 246, 0.16);
+    }
+    .preset-btn.active {
+      border-color: #60a5fa;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.32), rgba(96, 165, 250, 0.14));
+      color: #eff6ff;
+    }
+
+    .chip-toggle:has(input:checked) {
+      border-color: rgba(96, 165, 250, 0.6);
+      background: rgba(59, 130, 246, 0.18);
+      color: #eff6ff;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-500/30 selection:text-blue-100">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/85 bg-[#070b12]/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-400/35 bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-lg shadow-blue-950/70">
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display-academic text-lg font-bold tracking-tight text-slate-50 sm:text-xl">
+            Framingham 10-Year CHD Risk
+          </h1>
+          <p class="text-xs text-slate-400">
+            Biostatistics Cohort Dashboard &middot; Logistic GLM &amp; Survival Analysis
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 font-mono text-[11px] font-medium text-blue-200">
+          14/14 R Predictors
+        </span>
+        <span id="coefSourceBadge" class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-medium text-amber-200">
+          Fallback Baseline
+        </span>
+        <button type="button" onclick="openParityModal()" class="rounded-full border border-blue-400/45 bg-blue-600/20 px-3.5 py-1 font-mono text-[11px] font-semibold text-blue-100 transition hover:bg-blue-600/35">
+          R Parity Inspector
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[410px_1fr]">
+
+    <!-- Left Column: Patient Profile -->
+    <section class="panel rounded-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800/80 px-5 py-4">
+        <div>
+          <h2 class="font-display-academic text-base font-semibold text-slate-100">Patient Profile</h2>
+          <p class="text-[11px] text-slate-400">Persisted locally in browser storage</p>
+        </div>
+        <button type="button" onclick="clearSavedState()" class="rounded-md border border-slate-700/80 bg-slate-900/70 px-2.5 py-1 font-mono text-[10px] text-slate-300 hover:border-blue-400/60 hover:text-blue-200">
+          Reset
+        </button>
+      </div>
+
+      <div class="space-y-5 p-5">
+        <!-- Preset Profiles -->
+        <div>
+          <div class="mb-2 flex items-center justify-between">
+            <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Preset Profiles</span>
+            <span class="text-[11px] text-slate-500">Quick demo</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="preset-low" onclick="applyPreset('low')" class="preset-btn rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 text-xs font-semibold text-slate-200">
+              Low Risk
+            </button>
+            <button type="button" id="preset-avg" onclick="applyPreset('avg')" class="preset-btn active rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 text-xs font-semibold text-slate-200">
+              Average Adult
+            </button>
+            <button type="button" id="preset-high" onclick="applyPreset('high')" class="preset-btn rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 text-xs font-semibold text-slate-200">
+              High Risk
+            </button>
+          </div>
+        </div>
+
+        <form id="riskForm" oninput="updateAll(true)" class="space-y-5">
+          <!-- Demographics & Smoking -->
+          <div>
+            <h3 class="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-blue-400">
+              01 &middot; Demographics &amp; Smoking
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Sex <span class="font-mono text-[10px] text-slate-500">(male)</span></span>
+                <select id="male" class="field-input rounded-xl px-3 py-2 text-sm">
+                  <option value="1">Male (1)</option>
+                  <option value="0">Female (0)</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Age <span class="font-mono text-[10px] text-slate-500">(yrs)</span></span>
+                <input type="number" id="age" min="20" max="90" value="52" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="col-span-2 flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Cigarettes / Day <span class="font-mono text-[10px] text-slate-500">(cigsPerDay)</span></span>
+                <input type="number" id="cigsPerDay" min="0" max="80" value="0" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Clinical Vitals & Labs -->
+          <div>
+            <h3 class="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-blue-400">
+              02 &middot; Clinical Vitals &amp; Labs
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Systolic BP <span class="font-mono text-[10px] text-slate-500">(mmHg)</span></span>
+                <input type="number" id="sysBP" min="80" max="260" step="1" value="128" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Diastolic BP <span class="font-mono text-[10px] text-slate-500">(mmHg)</span></span>
+                <input type="number" id="diaBP" min="40" max="150" step="1" value="82" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Total Chol <span class="font-mono text-[10px] text-slate-500">(mg/dL)</span></span>
+                <input type="number" id="totChol" min="100" max="500" step="1" value="215" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Glucose <span class="font-mono text-[10px] text-slate-500">(mg/dL)</span></span>
+                <input type="number" id="glucose" min="40" max="400" step="1" value="85" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>BMI <span class="font-mono text-[10px] text-slate-500">(kg/m&sup2;)</span></span>
+                <input type="number" id="BMI" min="14" max="60" step="0.1" value="25.8" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs font-medium text-slate-300">
+                <span>Heart Rate <span class="font-mono text-[10px] text-slate-500">(bpm)</span></span>
+                <input type="number" id="heartRate" min="40" max="150" step="1" value="72" class="field-input rounded-xl px-3 py-2 font-mono text-sm" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Medical History -->
+          <div>
+            <h3 class="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-blue-400">
+              03 &middot; Medical History Flags
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="chip-toggle flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/55 px-3 py-2.5 text-xs text-slate-300 transition">
+                <input type="checkbox" id="currentSmoker" class="h-4 w-4 rounded accent-blue-400" />
+                <span>Current Smoker</span>
+              </label>
+
+              <label class="chip-toggle flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/55 px-3 py-2.5 text-xs text-slate-300 transition">
+                <input type="checkbox" id="BPMeds" class="h-4 w-4 rounded accent-blue-400" />
+                <span>BP Meds</span>
+              </label>
+
+              <label class="chip-toggle flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/55 px-3 py-2.5 text-xs text-slate-300 transition">
+                <input type="checkbox" id="prevalentHyp" class="h-4 w-4 rounded accent-blue-400" />
+                <span>Hypertension</span>
+              </label>
+
+              <label class="chip-toggle flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/55 px-3 py-2.5 text-xs text-slate-300 transition">
+                <input type="checkbox" id="diabetes" class="h-4 w-4 rounded accent-blue-400" />
+                <span>Diabetes</span>
+              </label>
+
+              <label class="chip-toggle col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/55 px-3 py-2.5 text-xs text-slate-300 transition">
+                <input type="checkbox" id="prevalentStroke" class="h-4 w-4 rounded accent-blue-400" />
+                <span>Prior Stroke <span class="font-mono text-[10px] text-slate-400">(prevalentStroke)</span></span>
+              </label>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right Column: Risk Hero + Metrics + Charts -->
+    <div class="space-y-6">
+      <section class="panel panel-cobalt rounded-2xl p-6">
+        <div class="grid grid-cols-1 items-center gap-6 md:grid-cols-[1.25fr_1fr]">
+          <div>
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+              <span id="riskBadge" class="inline-flex items-center gap-1.5 rounded-full border border-blue-400/35 bg-blue-500/15 px-3 py-1 font-mono text-xs font-semibold text-blue-200">
+                Moderate Risk
+              </span>
+              <span class="font-mono text-[11px] text-slate-400">sigmoid(&eta;)</span>
+            </div>
+
+            <div class="flex items-baseline gap-3">
+              <span id="riskPercent" class="font-mono text-5xl font-semibold tracking-tight text-white sm:text-6xl">0.0%</span>
+              <span class="text-sm font-medium text-slate-400">10-Year CHD Risk</span>
+            </div>
+
+            <p id="riskDesc" class="mt-2.5 text-sm leading-relaxed text-slate-300">
+              Estimated 10-year probability of coronary heart disease using the 14-predictor Framingham logistic model.
+            </p>
+
+            <div class="mt-5">
+              <div class="gauge-track">
+                <div id="gaugeMarker" class="gauge-marker" style="left: 15%;"></div>
+              </div>
+              <div class="mt-2 flex justify-between font-mono text-[10px] text-slate-400">
+                <span>0% Low</span>
+                <span>10% Mod</span>
+                <span>20% High</span>
+                <span>50%+</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/65 p-4">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">10y Survival</div>
+              <div id="survival10y" class="mt-1 font-mono text-2xl font-semibold text-blue-300">0.0%</div>
+            </div>
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/65 p-4">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Linear (&eta;)</div>
+              <div id="etaValue" class="mt-1 font-mono text-2xl font-semibold text-slate-100">0.00</div>
+            </div>
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/65 p-4">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">OR vs Ref</div>
+              <div id="oddsValue" class="mt-1 font-mono text-2xl font-semibold text-blue-300">0.00x</div>
+            </div>
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/65 p-4">
+              <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Model Sync</div>
+              <div id="jsonStatus" class="mt-1 font-mono text-sm font-semibold text-amber-300">Fallback</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-3 gap-3 border-t border-slate-800/80 pt-4 text-xs">
+          <div class="rounded-lg border border-slate-800/70 bg-slate-950/45 px-3 py-2">
+            <span class="font-mono text-[10px] uppercase text-slate-500">n_complete</span>
+            <div id="metricN" class="font-mono text-sm font-semibold text-slate-200">&mdash;</div>
+          </div>
+          <div class="rounded-lg border border-slate-800/70 bg-slate-950/45 px-3 py-2">
+            <span class="font-mono text-[10px] uppercase text-slate-500">test_auc</span>
+            <div id="metricAuc" class="font-mono text-sm font-semibold text-blue-300">&mdash;</div>
+          </div>
+          <div class="rounded-lg border border-slate-800/70 bg-slate-950/45 px-3 py-2">
+            <span class="font-mono text-[10px] uppercase text-slate-500">brier</span>
+            <div id="metricBrier" class="font-mono text-sm font-semibold text-slate-200">&mdash;</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section class="panel overflow-hidden rounded-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+            <h2 class="font-display-academic text-base font-semibold text-slate-100">Individualized Survival Curve</h2>
+            <span class="font-mono text-[11px] text-blue-400">0&ndash;10 yrs</span>
+          </div>
+          <div class="p-5">
+            <div class="relative h-[270px] w-full">
+              <canvas id="survivalChart"></canvas>
+            </div>
+            <p class="mt-3.5 border-t border-slate-800/80 pt-3 font-mono text-[11px] leading-relaxed text-slate-400">
+              S(t) = exp(&minus;H &middot; t/10), H = &minus;ln(1 &minus; p). Constant-hazard approximation vs. reference adult.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel overflow-hidden rounded-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+            <h2 class="font-display-academic text-base font-semibold text-slate-100">Risk Factor Contributions</h2>
+            <span class="font-mono text-[11px] text-blue-400">&Delta;&beta;&middot;x</span>
+          </div>
+          <div class="p-5">
+            <div class="relative h-[270px] w-full">
+              <canvas id="contribChart"></canvas>
+            </div>
+            <p class="mt-3.5 border-t border-slate-800/80 pt-3 font-mono text-[11px] leading-relaxed text-slate-400">
+              Log-odds delta vs. healthy reference adult (female, age 45, non-smoker, SBP 120, Chol 190, Glu 85, BMI 24).
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- R Parity Inspector Modal -->
+  <div id="parityModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="parityModalTitle">
+    <div class="panel panel-cobalt max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-800 bg-[#0d131f]/95 px-6 py-4 backdrop-blur">
+        <div>
+          <h2 id="parityModalTitle" class="font-display-academic text-lg font-semibold text-slate-100">R Parity Inspector &amp; JSON Sync</h2>
+          <p class="font-mono text-[11px] text-slate-400">Align with framingham_pipeline.R exported coefficients.json</p>
+        </div>
+        <button type="button" onclick="closeParityModal()" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-slate-200 hover:border-blue-400">
+          Close
+        </button>
+      </div>
+
+      <div class="space-y-6 p-6">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="flex items-center justify-between">
+              <label for="jsonFileInput" class="font-mono text-xs font-semibold text-blue-300">Upload coefficients.json</label>
+              <button type="button" onclick="resetToFallback()" class="font-mono text-[11px] text-amber-300 hover:underline">Reset Baseline</button>
+            </div>
+            <input type="file" id="jsonFileInput" accept=".json,application/json" onchange="handleJsonUpload(event)" class="field-input block w-full rounded-lg px-3 py-2 font-mono text-xs" />
+            <p class="text-[11px] text-slate-400">
+              Automatically fetches <code class="font-mono text-slate-200">./coefficients.json</code> on load and caches valid JSON in <code class="font-mono text-slate-200">localStorage</code>.
+            </p>
+            <div id="parityFeedback" class="font-mono text-xs text-slate-300"></div>
+          </div>
+
+          <div class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="flex items-center justify-between">
+              <label for="jsonPasteArea" class="font-mono text-xs font-semibold text-blue-300">Paste / Export JSON</label>
+              <div class="flex gap-2">
+                <button type="button" onclick="copyJsonTemplate()" class="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-200 hover:border-blue-400">Copy</button>
+                <button type="button" onclick="downloadJsonTemplate()" class="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-200 hover:border-blue-400">Download</button>
+              </div>
+            </div>
+            <textarea id="jsonPasteArea" rows="5" class="field-input w-full rounded-lg p-2.5 font-mono text-[11px]"></textarea>
+            <button type="button" onclick="applyPastedJson()" class="w-full rounded-lg bg-blue-600 px-3 py-2 font-mono text-xs font-semibold text-white transition hover:bg-blue-500">
+              Validate &amp; Apply JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left font-mono text-xs">
+            <thead class="border-b border-slate-800 bg-slate-950/90 text-[10px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th class="px-4 py-2.5">R Term</th>
+                <th class="px-4 py-2.5">Active &beta;</th>
+                <th class="px-4 py-2.5">Patient x</th>
+                <th class="px-4 py-2.5">&beta; &middot; x</th>
+              </tr>
+            </thead>
+            <tbody id="parityTableBody" class="divide-y divide-slate-800/70 bg-slate-950/40 text-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pb-8 pt-2 text-xs text-slate-500 sm:px-6">
+    <span>Framingham Heart Study biostatistics dashboard. Educational use only &mdash; not medical advice.</span>
+    <a href="https://github.com/AmirrezaAlmasi13/framingham_cardio_risk" target="_blank" rel="noopener" class="font-mono text-blue-400 hover:underline">
+      GitHub Repository &rarr;
+    </a>
+  </footer>
+
+  <script>
+    const STORAGE_KEYS = {
+      inputs: 'framingham_inputs_v1',
+      coef: 'framingham_coef_v1'
+    };
+
+    const FALLBACK_COEF = {
+      intercept: -8.322,
+      male: 0.555,
+      age: 0.063,
+      currentSmoker: 0.071,
+      cigsPerDay: 0.018,
+      BPMeds: 0.162,
+      prevalentStroke: 0.694,
+      prevalentHyp: 0.235,
+      diabetes: 0.039,
+      totChol: 0.0023,
+      sysBP: 0.0154,
+      diaBP: -0.0041,
+      BMI: 0.0066,
+      heartRate: -0.0032,
+      glucose: 0.0071
+    };
+
+    const PREDICTOR_KEYS = [
+      'male', 'age', 'currentSmoker', 'cigsPerDay', 'BPMeds',
+      'prevalentStroke', 'prevalentHyp', 'diabetes', 'totChol',
+      'sysBP', 'diaBP', 'BMI', 'heartRate', 'glucose'
+    ];
+
+    const REF = {
+      male: 0, age: 45, currentSmoker: 0, cigsPerDay: 0,
+      BPMeds: 0, prevalentStroke: 0, prevalentHyp: 0, diabetes: 0,
+      totChol: 190, sysBP: 120, diaBP: 78, BMI: 24, heartRate: 70, glucose: 85
+    };
+
+    let COEF = { ...FALLBACK_COEF };
+    let activeMetrics = null;
+    let isSyncedFromJson = false;
+    let survivalChart = null;
+    let contribChart = null;
+
+    function openParityModal() {
+      const modal = document.getElementById('parityModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      syncParityInspector();
+    }
+
+    function closeParityModal() {
+      const modal = document.getElementById('parityModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildExportPayload() {
+      const payload = { intercept: COEF.intercept };
+      PREDICTOR_KEYS.forEach(k => { payload[k] = COEF[k]; });
+      payload.metrics = activeMetrics || { n_complete: null, test_auc: null, brier: null };
+      return payload;
+    }
+
+    function copyJsonTemplate() {
+      const text = JSON.stringify(buildExportPayload(), null, 2);
+      const ta = document.getElementById('jsonPasteArea');
+      ta.value = text;
+      ta.select();
+      try {
+        document.execCommand('copy');
+        setFeedback('Copied coefficients.json template to clipboard.', 'text-emerald-300');
+      } catch (_) {
+        setFeedback('Template populated; copy manually.', 'text-slate-300');
+      }
+    }
+
+    function downloadJsonTemplate() {
+      const blob = new Blob([JSON.stringify(buildExportPayload(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'coefficients.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function setFeedback(msg, cls) {
+      const el = document.getElementById('parityFeedback');
+      el.textContent = msg;
+      el.className = 'font-mono text-xs ' + cls;
+    }
+
+    function validateAndApplyCoefficients(data, sourceLabel, persist = true) {
+      if (!data || typeof data !== 'object' || typeof data.intercept !== 'number' || !Number.isFinite(data.intercept)) {
+        return { ok: false, message: 'Invalid JSON: missing numeric "intercept".' };
+      }
+      const missing = PREDICTOR_KEYS.filter(k => typeof data[k] !== 'number' || !Number.isFinite(data[k]));
+      if (missing.length > 0) {
+        return { ok: false, message: 'Missing or non-numeric terms: ' + missing.join(', ') };
+      }
+
+      COEF = { intercept: data.intercept };
+      PREDICTOR_KEYS.forEach(k => { COEF[k] = data[k]; });
+      activeMetrics = (data.metrics && typeof data.metrics === 'object') ? data.metrics : null;
+      isSyncedFromJson = true;
+
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.coef, JSON.stringify({ payload: buildExportPayload(), sourceLabel }));
+        } catch (_) {}
+      }
+
+      updateSyncIndicators(sourceLabel);
+      updateAll(false);
+      return { ok: true, message: 'Applied all 14 R predictors + intercept (' + sourceLabel + ').' };
+    }
+
+    function resetToFallback() {
+      COEF = { ...FALLBACK_COEF };
+      activeMetrics = null;
+      isSyncedFromJson = false;
+      try { localStorage.removeItem(STORAGE_KEYS.coef); } catch (_) {}
+      updateSyncIndicators('Fallback Baseline');
+      updateAll(false);
+      setFeedback('Reverted to fallback baseline coefficients.', 'text-amber-300');
+    }
+
+    function handleJsonUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const res = validateAndApplyCoefficients(parsed, file.name, true);
+          setFeedback(res.message, res.ok ? 'text-emerald-300' : 'text-rose-300');
+        } catch (err) {
+          setFeedback('JSON parse error: ' + err.message, 'text-rose-300');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function applyPastedJson() {
+      const raw = document.getElementById('jsonPasteArea').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        const res = validateAndApplyCoefficients(parsed, 'pasted JSON', true);
+        setFeedback(res.message, res.ok ? 'text-emerald-300' : 'text-rose-300');
+      } catch (err) {
+        setFeedback('JSON parse error: ' + err.message, 'text-rose-300');
+      }
+    }
+
+    function updateSyncIndicators(sourceLabel) {
+      const badge = document.getElementById('coefSourceBadge');
+      const syncEl = document.getElementById('jsonStatus');
+      const nEl = document.getElementById('metricN');
+      const aucEl = document.getElementById('metricAuc');
+      const brierEl = document.getElementById('metricBrier');
+
+      if (isSyncedFromJson) {
+        const aucText = activeMetrics && typeof activeMetrics.test_auc === 'number'
+          ? ` (AUC ${activeMetrics.test_auc.toFixed(4)})`
+          : '';
+        badge.textContent = `R Synced${aucText}`;
+        badge.className = 'rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-medium text-emerald-200';
+        syncEl.textContent = 'Synced';
+        syncEl.className = 'mt-1 font-mono text-sm font-semibold text-emerald-300';
+      } else {
+        badge.textContent = sourceLabel || 'Fallback Baseline';
+        badge.className = 'rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-medium text-amber-200';
+        syncEl.textContent = 'Fallback';
+        syncEl.className = 'mt-1 font-mono text-sm font-semibold text-amber-300';
+      }
+
+      nEl.textContent = (activeMetrics && activeMetrics.n_complete != null) ? String(activeMetrics.n_complete) : '—';
+      aucEl.textContent = (activeMetrics && typeof activeMetrics.test_auc === 'number') ? activeMetrics.test_auc.toFixed(4) : '—';
+      brierEl.textContent = (activeMetrics && typeof activeMetrics.brier === 'number') ? activeMetrics.brier.toFixed(4) : '—';
+    }
+
+    function syncParityInspector() {
+      const ta = document.getElementById('jsonPasteArea');
+      if (document.activeElement !== ta) {
+        ta.value = JSON.stringify(buildExportPayload(), null, 2);
+      }
+      const x = getInputs();
+      const rows = [
+        { term: '(Intercept)', beta: COEF.intercept, val: 1, contrib: COEF.intercept },
+        ...PREDICTOR_KEYS.map(k => ({ term: k, beta: COEF[k], val: x[k], contrib: COEF[k] * x[k] }))
+      ];
+      document.getElementById('parityTableBody').innerHTML = rows.map(r => `
+        <tr>
+          <td class="px-4 py-2 text-blue-300">${r.term}</td>
+          <td class="px-4 py-2">${r.beta.toFixed(5)}</td>
+          <td class="px-4 py-2">${r.val}</td>
+          <td class="px-4 py-2 ${r.contrib >= 0 ? 'text-slate-100' : 'text-emerald-300'}">${r.contrib.toFixed(4)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function getInputs() {
+      const currentSmoker = document.getElementById('currentSmoker').checked ? 1 : 0;
+      const cigsInput = document.getElementById('cigsPerDay');
+      cigsInput.disabled = currentSmoker === 0;
+      cigsInput.classList.toggle('opacity-45', currentSmoker === 0);
+
+      return {
+        male: parseFloat(document.getElementById('male').value) || 0,
+        age: parseFloat(document.getElementById('age').value) || 0,
+        currentSmoker,
+        cigsPerDay: currentSmoker ? (parseFloat(cigsInput.value) || 0) : 0,
+        BPMeds: document.getElementById('BPMeds').checked ? 1 : 0,
+        prevalentStroke: document.getElementById('prevalentStroke').checked ? 1 : 0,
+        prevalentHyp: document.getElementById('prevalentHyp').checked ? 1 : 0,
+        diabetes: document.getElementById('diabetes').checked ? 1 : 0,
+        totChol: parseFloat(document.getElementById('totChol').value) || 0,
+        sysBP: parseFloat(document.getElementById('sysBP').value) || 0,
+        diaBP: parseFloat(document.getElementById('diaBP').value) || 0,
+        BMI: parseFloat(document.getElementById('BMI').value) || 0,
+        heartRate: parseFloat(document.getElementById('heartRate').value) || 0,
+        glucose: parseFloat(document.getElementById('glucose').value) || 0
+      };
+    }
+
+    function applyInputsToForm(vals) {
+      document.getElementById('male').value = String(vals.male ?? 1);
+      document.getElementById('age').value = vals.age ?? 52;
+      document.getElementById('currentSmoker').checked = Boolean(vals.currentSmoker);
+      document.getElementById('cigsPerDay').value = vals.cigsPerDay ?? 0;
+      document.getElementById('BPMeds').checked = Boolean(vals.BPMeds);
+      document.getElementById('prevalentStroke').checked = Boolean(vals.prevalentStroke);
+      document.getElementById('prevalentHyp').checked = Boolean(vals.prevalentHyp);
+      document.getElementById('diabetes').checked = Boolean(vals.diabetes);
+      document.getElementById('totChol').value = vals.totChol ?? 215;
+      document.getElementById('sysBP').value = vals.sysBP ?? 128;
+      document.getElementById('diaBP').value = vals.diaBP ?? 82;
+      document.getElementById('BMI').value = vals.BMI ?? 25.8;
+      document.getElementById('heartRate').value = vals.heartRate ?? 72;
+      document.getElementById('glucose').value = vals.glucose ?? 85;
+    }
+
+    function clearSavedState() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.inputs);
+        localStorage.removeItem(STORAGE_KEYS.coef);
+      } catch (_) {}
+      COEF = { ...FALLBACK_COEF };
+      activeMetrics = null;
+      isSyncedFromJson = false;
+      updateSyncIndicators('Fallback Baseline');
+      applyPreset('avg');
+    }
+
+    function computeLP(x) {
+      return (
+        COEF.intercept +
+        COEF.male * x.male +
+        COEF.age * x.age +
+        COEF.currentSmoker * x.currentSmoker +
+        COEF.cigsPerDay * x.cigsPerDay +
+        COEF.BPMeds * x.BPMeds +
+        COEF.prevalentStroke * x.prevalentStroke +
+        COEF.prevalentHyp * x.prevalentHyp +
+        COEF.diabetes * x.diabetes +
+        COEF.totChol * x.totChol +
+        COEF.sysBP * x.sysBP +
+        COEF.diaBP * x.diaBP +
+        COEF.BMI * x.BMI +
+        COEF.heartRate * x.heartRate +
+        COEF.glucose * x.glucose
+      );
+    }
+
+    function sigmoid(z) {
+      return 1 / (1 + Math.exp(-z));
+    }
+
+    function applyPreset(type) {
+      const presets = {
+        low: {
+          male: 0, age: 38, currentSmoker: false, cigsPerDay: 0,
+          BPMeds: false, prevalentStroke: false, prevalentHyp: false, diabetes: false,
+          totChol: 175, sysBP: 112, diaBP: 72, BMI: 22.4, heartRate: 66, glucose: 80
+        },
+        avg: {
+          male: 1, age: 52, currentSmoker: false, cigsPerDay: 0,
+          BPMeds: false, prevalentStroke: false, prevalentHyp: false, diabetes: false,
+          totChol: 215, sysBP: 128, diaBP: 82, BMI: 25.8, heartRate: 72, glucose: 85
+        },
+        high: {
+          male: 1, age: 64, currentSmoker: true, cigsPerDay: 25,
+          BPMeds: true, prevalentStroke: false, prevalentHyp: true, diabetes: true,
+          totChol: 278, sysBP: 162, diaBP: 96, BMI: 31.2, heartRate: 84, glucose: 148
+        }
+      };
+      const p = presets[type];
+      if (!p) return;
+
+      ['low', 'avg', 'high'].forEach(k => {
+        document.getElementById('preset-' + k).classList.toggle('active', k === type);
+      });
+
+      applyInputsToForm(p);
+      updateAll(true);
+    }
+
+    function updateAll(persistInputs = true) {
+      const x = getInputs();
+      if (persistInputs) {
+        try { localStorage.setItem(STORAGE_KEYS.inputs, JSON.stringify(x)); } catch (_) {}
+      }
+
+      const eta = computeLP(x);
+      const refEta = computeLP(REF);
+      const p = Math.min(Math.max(sigmoid(eta), 0.0001), 0.9999);
+      const pct = p * 100;
+      const surv10 = (1 - p) * 100;
+      const orVsRef = Math.exp(eta - refEta);
+
+      document.getElementById('riskPercent').textContent = pct.toFixed(1) + '%';
+      document.getElementById('survival10y').textContent = surv10.toFixed(1) + '%';
+      document.getElementById('etaValue').textContent = eta.toFixed(2);
+      document.getElementById('oddsValue').textContent = orVsRef.toFixed(2) + 'x';
+
+      const badge = document.getElementById('riskBadge');
+      const desc = document.getElementById('riskDesc');
+      if (pct < 10) {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-emerald-200';
+        badge.textContent = 'Low Risk (<10%)';
+        desc.textContent = 'Below the 10% clinical threshold for 10-year CHD risk.';
+      } else if (pct < 20) {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full border border-blue-400/35 bg-blue-500/15 px-3 py-1 font-mono text-xs font-semibold text-blue-200';
+        badge.textContent = 'Moderate Risk (10–20%)';
+        desc.textContent = 'Intermediate 10-year CHD probability. Consider targeted lipid and BP management.';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-1 font-mono text-xs font-semibold text-rose-200';
+        badge.textContent = 'High Risk (≥20%)';
+        desc.textContent = 'Elevated 10-year CHD probability driven by compounding predictors.';
+      }
+
+      const gaugePos = Math.min(Math.max((pct / 50) * 100, 2), 98);
+      document.getElementById('gaugeMarker').style.left = gaugePos + '%';
+
+      const modal = document.getElementById('parityModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        syncParityInspector();
+      }
+
+      const years = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const H = -Math.log(1 - p);
+      const survVals = years.map(t => +(Math.exp(-H * (t / 10)) * 100).toFixed(2));
+      const refH = -Math.log(1 - sigmoid(refEta));
+      const refSurv = years.map(t => +(Math.exp(-refH * (t / 10)) * 100).toFixed(2));
+
+      if (survivalChart) {
+        survivalChart.data.datasets[0].data = survVals;
+        survivalChart.data.datasets[1].data = refSurv;
+        survivalChart.update();
+      } else {
+        const ctx1 = document.getElementById('survivalChart').getContext('2d');
+        survivalChart = new Chart(ctx1, {
+          type: 'line',
+          data: {
+            labels: years.map(y => 'Yr ' + y),
+            datasets: [
+              {
+                label: 'Current Patient',
+                data: survVals,
+                borderColor: '#60a5fa',
+                backgroundColor: 'rgba(59, 130, 246, 0.22)',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.32,
+                pointRadius: 3,
+                pointBackgroundColor: '#93c5fd'
+              },
+              {
+                label: 'Reference Adult',
+                data: refSurv,
+                borderColor: '#64748b',
+                borderDash: [5, 5],
+                borderWidth: 1.8,
+                fill: false,
+                tension: 0.32,
+                pointRadius: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { family: 'JetBrains Mono', size: 11 } } }
+            },
+            scales: {
+              x: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } } },
+              y: {
+                min: Math.max(0, Math.floor(Math.min(...survVals, 80) / 10) * 10 - 10),
+                max: 100,
+                grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 }, callback: v => v + '%' }
+              }
+            }
+          }
+        });
+      }
+
+      const items = [
+        { label: 'Age', val: COEF.age * (x.age - REF.age) },
+        { label: 'Sex', val: COEF.male * (x.male - REF.male) },
+        { label: 'Smoking', val: COEF.currentSmoker * (x.currentSmoker - REF.currentSmoker) + COEF.cigsPerDay * (x.cigsPerDay - REF.cigsPerDay) },
+        { label: 'BP & HTN', val: COEF.sysBP * (x.sysBP - REF.sysBP) + COEF.diaBP * (x.diaBP - REF.diaBP) + COEF.prevalentHyp * (x.prevalentHyp - REF.prevalentHyp) + COEF.BPMeds * (x.BPMeds - REF.BPMeds) },
+        { label: 'Chol', val: COEF.totChol * (x.totChol - REF.totChol) },
+        { label: 'Glu & DM', val: COEF.glucose * (x.glucose - REF.glucose) + COEF.diabetes * (x.diabetes - REF.diabetes) },
+        { label: 'BMI & HR', val: COEF.BMI * (x.BMI - REF.BMI) + COEF.heartRate * (x.heartRate - REF.heartRate) },
+        { label: 'Stroke', val: COEF.prevalentStroke * (x.prevalentStroke - REF.prevalentStroke) }
+      ];
+
+      const labels = items.map(i => i.label);
+      const vals = items.map(i => +i.val.toFixed(3));
+      const colors = vals.map(v => v >= 0 ? 'rgba(96, 165, 250, 0.88)' : 'rgba(52, 211, 153, 0.82)');
+
+      if (contribChart) {
+        contribChart.data.labels = labels;
+        contribChart.data.datasets[0].data = vals;
+        contribChart.data.datasets[0].backgroundColor = colors;
+        contribChart.update();
+      } else {
+        const ctx2 = document.getElementById('contribChart').getContext('2d');
+        contribChart = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'Log-Odds Δ vs Ref', data: vals, backgroundColor: colors, borderRadius: 6 }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } } },
+              y: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { family: 'JetBrains Mono', size: 10 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // Restore persisted inputs & coefficients from localStorage first
+    try {
+      const savedInputs = localStorage.getItem(STORAGE_KEYS.inputs);
+      if (savedInputs) applyInputsToForm(JSON.parse(savedInputs));
+    } catch (_) {}
+
+    try {
+      const savedCoef = localStorage.getItem(STORAGE_KEYS.coef);
+      if (savedCoef) {
+        const parsed = JSON.parse(savedCoef);
+        if (parsed && parsed.payload) {
+          validateAndApplyCoefficients(parsed.payload, (parsed.sourceLabel || 'cached JSON') + ' (local)', false);
+        }
+      }
+    } catch (_) {}
+
+    // Fetch latest ./coefficients.json from repository root if hosted
+    fetch('./coefficients.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data) validateAndApplyCoefficients(data, 'coefficients.json', true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        updateSyncIndicators(isSyncedFromJson ? 'coefficients.json' : 'Fallback Baseline');
+        updateAll(false);
+      });
+
+    updateSyncIndicators(isSyncedFromJson ? 'Synced' : 'Fallback Baseline');
+    updateAll(false);
+  </script>
+</body>
+</html>
