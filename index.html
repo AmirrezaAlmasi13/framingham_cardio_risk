@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Framingham Cardiovascular Risk Assessment | Biostatistics Project</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .card { background: white; border-radius: 16px; box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06); border: 1px solid #e2e8f0; }
+    .input-field { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0.55rem 0.75rem; font-size: 0.92rem; transition: all 0.2s; }
+    .input-field:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-semibold tracking-wider uppercase text-slate-400">Biostatistics Research Tool</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold mt-1 tracking-tight">Cardiovascular Risk Assessment</h1>
+        <p class="text-slate-400 text-sm mt-1">10-Year CHD Prediction &amp; Survival Profile — Framingham Heart Study Cohort</p>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate-300 bg-slate-800/70 px-4 py-2.5 rounded-xl border border-slate-700">
+        <div>
+          <div class="text-slate-400">Cohort</div>
+          <div class="font-semibold text-white">Framingham (n = 4,238)</div>
+        </div>
+        <div class="h-6 w-px bg-slate-700"></div>
+        <div>
+          <div class="text-slate-400">Mode</div>
+          <div class="font-semibold text-emerald-400">Client-Side Demo</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+      <!-- Left Sidebar: Patient Input Form -->
+      <section class="lg:col-span-4">
+        <div class="card p-6 sticky top-6">
+          <h2 class="text-lg font-semibold text-slate-900 mb-1">Patient Clinical Profile</h2>
+          <p class="text-xs text-slate-500 mb-5">Enter patient indicators to estimate baseline and 10-year CHD risk.</p>
+
+          <form id="riskForm" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Age (years)</label>
+                <input type="number" id="age" value="52" min="30" max="85" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Sex</label>
+                <select id="male" class="input-field">
+                  <option value="1" selected>Male</option>
+                  <option value="0">Female</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Systolic BP (mmHg)</label>
+                <input type="number" id="sysBP" value="135" min="80" max="260" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Diastolic BP (mmHg)</label>
+                <input type="number" id="diaBP" value="85" min="45" max="150" class="input-field" required />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Total Chol. (mg/dL)</label>
+                <input type="number" id="totChol" value="220" min="100" max="600" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">BMI (kg/m²)</label>
+                <input type="number" id="BMI" value="26.5" min="14" max="55" step="0.1" class="input-field" required />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Glucose (mg/dL)</label>
+                <input type="number" id="glucose" value="90" min="40" max="450" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Heart Rate (bpm)</label>
+                <input type="number" id="heartRate" value="75" min="40" max="160" class="input-field" required />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Current Smoker</label>
+                <select id="currentSmoker" class="input-field">
+                  <option value="0" selected>No</option>
+                  <option value="1">Yes</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Cigarettes / Day</label>
+                <input type="number" id="cigsPerDay" value="0" min="0" max="80" class="input-field" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2 cursor-pointer">
+                <input type="checkbox" id="diabetes" class="rounded text-blue-600" />
+                Diabetes
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2 cursor-pointer">
+                <input type="checkbox" id="BPMeds" class="rounded text-blue-600" />
+                BP Meds
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2 cursor-pointer">
+                <input type="checkbox" id="prevalentHyp" class="rounded text-blue-600" />
+                Hypertens.
+              </label>
+            </div>
+
+            <button type="submit" class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition-colors">
+              Calculate Risk Assessment
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right Dashboard -->
+      <section class="lg:col-span-8 space-y-6">
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card p-5">
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">10-Year CHD Risk</div>
+            <div id="riskPercent" class="text-3xl font-bold text-slate-900 mt-2">--%</div>
+            <div id="riskBadge" class="inline-flex items-center mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+              Pending
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Relative Hazard Score</div>
+            <div id="hazardRatio" class="text-3xl font-bold text-slate-900 mt-2">--x</div>
+            <div class="text-xs text-slate-500 mt-2">vs. baseline profile</div>
+          </div>
+
+          <div class="card p-5">
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">10-Year Event-Free</div>
+            <div id="survivalPercent" class="text-3xl font-bold text-emerald-600 mt-2">--%</div>
+            <div class="text-xs text-slate-500 mt-2">Estimated CHD-free survival</div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Individualized Survival Curve</h3>
+                <p class="text-xs text-slate-500">Projected 10-year CHD-free probability</p>
+              </div>
+            </div>
+            <div class="h-64">
+              <canvas id="survivalChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">Risk Factor Contributions</h3>
+                <p class="text-xs text-slate-500">Log-odds / linear predictor impact</p>
+              </div>
+            </div>
+            <div class="h-64">
+              <canvas id="factorChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clinical Note -->
+        <div class="card p-5 bg-slate-50 border-slate-200">
+          <h3 class="text-sm font-semibold text-slate-900 mb-1">Technical &amp; Academic Note</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            This interactive frontend computes an illustrative 10-year CHD risk estimate directly in the browser using logistic regression coefficients.
+            For formal academic defense in Biostatistics, pair this interface with the R backend (<code>app.R</code> / <code>plumber.R</code>)
+            that fits <code>glm()</code> and <code>coxph()</code> directly on <code>framingham.csv</code>.
+          </p>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // Illustrative multivariable logistic regression coefficients for Framingham-style variables
+    const COEF = {
+      intercept: -8.12,
+      male: 0.48,
+      age: 0.062,
+      currentSmoker: 0.12,
+      cigsPerDay: 0.018,
+      BPMeds: 0.22,
+      prevalentHyp: 0.15,
+      diabetes: 0.41,
+      totChol: 0.0022,
+      sysBP: 0.014,
+      BMI: 0.008,
+      glucose: 0.0068
+    };
+
+    let survivalChart = null;
+    let factorChart = null;
+
+    function getInputs() {
+      const smoker = parseInt(document.getElementById('currentSmoker').value, 10);
+      const cigs = smoker ? (parseFloat(document.getElementById('cigsPerDay').value) || 0) : 0;
+      return {
+        age: parseFloat(document.getElementById('age').value) || 50,
+        male: parseInt(document.getElementById('male').value, 10),
+        sysBP: parseFloat(document.getElementById('sysBP').value) || 120,
+        diaBP: parseFloat(document.getElementById('diaBP').value) || 80,
+        totChol: parseFloat(document.getElementById('totChol').value) || 200,
+        BMI: parseFloat(document.getElementById('BMI').value) || 25,
+        glucose: parseFloat(document.getElementById('glucose').value) || 85,
+        heartRate: parseFloat(document.getElementById('heartRate').value) || 75,
+        currentSmoker: smoker,
+        cigsPerDay: cigs,
+        diabetes: document.getElementById('diabetes').checked ? 1 : 0,
+        BPMeds: document.getElementById('BPMeds').checked ? 1 : 0,
+        prevalentHyp: document.getElementById('prevalentHyp').checked ? 1 : 0
+      };
+    }
+
+    function calculateRisk(d) {
+      const lp = COEF.intercept +
+        COEF.male * d.male +
+        COEF.age * d.age +
+        COEF.currentSmoker * d.currentSmoker +
+        COEF.cigsPerDay * d.cigsPerDay +
+        COEF.BPMeds * d.BPMeds +
+        COEF.prevalentHyp * d.prevalentHyp +
+        COEF.diabetes * d.diabetes +
+        COEF.totChol * d.totChol +
+        COEF.sysBP * d.sysBP +
+        COEF.BMI * d.BMI +
+        COEF.glucose * d.glucose;
+
+      const prob = 1 / (1 + Math.exp(-lp));
+      // Baseline reference linear predictor (age 50, non-smoker, normal BP/chol/glucose)
+      const refLP = COEF.intercept + COEF.age * 50 + COEF.totChol * 200 + COEF.sysBP * 120 + COEF.BMI * 24 + COEF.glucose * 85;
+      const hazardRatio = Math.exp(lp - refLP);
+
+      // Individual contributions relative to healthy reference
+      const contributions = [
+        { label: 'Age', value: COEF.age * (d.age - 45) },
+        { label: 'Sex', value: COEF.male * d.male },
+        { label: 'Systolic BP', value: COEF.sysBP * (d.sysBP - 120) },
+        { label: 'Total Chol.', value: COEF.totChol * (d.totChol - 200) },
+        { label: 'Smoking', value: COEF.currentSmoker * d.currentSmoker + COEF.cigsPerDay * d.cigsPerDay },
+        { label: 'Diabetes', value: COEF.diabetes * d.diabetes },
+        { label: 'Glucose', value: COEF.glucose * (d.glucose - 85) },
+        { label: 'BMI', value: COEF.BMI * (d.BMI - 24) }
+      ];
+
+      return { prob, hazardRatio, contributions };
+    }
+
+    function updateDashboard() {
+      const d = getInputs();
+      const { prob, hazardRatio, contributions } = calculateRisk(d);
+
+      const riskPct = (prob * 100).toFixed(1);
+      const survPct = ((1 - prob) * 100).toFixed(1);
+
+      document.getElementById('riskPercent').textContent = `${riskPct}%`;
+      document.getElementById('survivalPercent').textContent = `${survPct}%`;
+      document.getElementById('hazardRatio').textContent = `${hazardRatio.toFixed(2)}x`;
+
+      const badge = document.getElementById('riskBadge');
+      if (prob < 0.10) {
+        badge.textContent = 'Low Risk (<10%)';
+        badge.className = 'inline-flex items-center mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+      } else if (prob < 0.20) {
+        badge.textContent = 'Moderate Risk (10–20%)';
+        badge.className = 'inline-flex items-center mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800';
+      } else {
+        badge.textContent = 'High Risk (>20%)';
+        badge.className = 'inline-flex items-center mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800';
+      }
+
+      // 10-year survival curve using constant-hazard approximation S(t) = exp(-H * t/10)
+      const H10 = -Math.log(Math.max(0.01, 1 - prob));
+      const years = Array.from({ length: 11 }, (_, i) => `Yr ${i}`);
+      const survData = years.map((_, i) => +(Math.exp(-H10 * (i / 10)) * 100).toFixed(2));
+
+      if (survivalChart) survivalChart.destroy();
+      survivalChart = new Chart(document.getElementById('survivalChart'), {
+        type: 'line',
+        data: {
+          labels: years,
+          datasets: [{
+            label: 'CHD-Free Survival (%)',
+            data: survData,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 100, title: { display: true, text: 'Survival (%)' } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      if (factorChart) factorChart.destroy();
+      factorChart = new Chart(document.getElementById('factorChart'), {
+        type: 'bar',
+        data: {
+          labels: contributions.map(c => c.label),
+          datasets: [{
+            label: 'Contribution (log-odds)',
+            data: contributions.map(c => +c.value.toFixed(3)),
+            backgroundColor: contributions.map(c => c.value >= 0 ? '#ef4444' : '#10b981'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: 'Relative Log-Odds Impact' } }
+          }
+        }
+      });
+    }
+
+    document.getElementById('riskForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      updateDashboard();
+    });
+
+    // Sync smoker toggle
+    document.getElementById('currentSmoker').addEventListener('change', function() {
+      const cigsInput = document.getElementById('cigsPerDay');
+      if (this.value === '0') cigsInput.value = 0;
+      else if (cigsInput.value === '0') cigsInput.value = 10;
+    });
+
+    // Initial render
+    updateDashboard();
+  </script>
+</body>
+</html>
